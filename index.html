@@ -1,0 +1,1459 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Duraclim — Script de vente HVAC</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #F0F6FF; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useRef } = React;
+
+    const COLORS = {
+      navy: "#0B1F3A",
+      navyLight: "#152E52",
+      blue: "#1A6EBD",
+      blueLight: "#2287E8",
+      ice: "#E8F4FF",
+      iceDeep: "#C8E0F9",
+      white: "#FFFFFF",
+      offWhite: "#F5F8FC",
+      green: "#166534",
+      greenBg: "#DCFCE7",
+      greenBorder: "#86EFAC",
+      amber: "#92400E",
+      amberBg: "#FEF3C7",
+      amberBorder: "#FCD34D",
+      red: "#991B1B",
+      redBg: "#FEE2E2",
+      redBorder: "#FCA5A5",
+      gray: "#4B5563",
+      grayLight: "#9CA3AF",
+      grayBg: "#F3F4F6",
+      border: "#E2E8F0",
+      text: "#0B1F3A",
+      textMuted: "#64748B",
+    };
+
+    const css = `
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+
+      .dc-app {
+        font-family: 'DM Sans', sans-serif;
+        background: #F0F6FF;
+        min-height: 100vh;
+        color: #0B1F3A;
+      }
+
+      .dc-header {
+        background: #0B1F3A;
+        padding: 0 32px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 56px;
+        position: sticky;
+        top: 0;
+        z-index: 100;
+      }
+
+      .dc-logo {
+        font-family: 'DM Serif Display', serif;
+        color: white;
+        font-size: 20px;
+        letter-spacing: 0.02em;
+      }
+
+      .dc-logo span { color: #60A5FA; }
+
+      .dc-header-meta {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+
+      .dc-step-pill {
+        background: rgba(255,255,255,0.12);
+        color: #93C5FD;
+        font-size: 12px;
+        font-weight: 500;
+        padding: 4px 12px;
+        border-radius: 20px;
+        letter-spacing: 0.04em;
+      }
+
+      .dc-layout {
+        display: grid;
+        grid-template-columns: 220px 1fr;
+        min-height: calc(100vh - 56px);
+      }
+
+      .dc-sidebar {
+        background: #0B1F3A;
+        padding: 24px 0;
+        position: sticky;
+        top: 56px;
+        height: calc(100vh - 56px);
+        overflow-y: auto;
+      }
+
+      .dc-sidebar-label {
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #475569;
+        padding: 0 20px;
+        margin-bottom: 10px;
+      }
+
+      .dc-sidebar-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 20px;
+        cursor: pointer;
+        transition: background 0.15s;
+        position: relative;
+      }
+
+      .dc-sidebar-item:hover { background: rgba(255,255,255,0.05); }
+      .dc-sidebar-item.active { background: rgba(26,110,189,0.25); }
+      .dc-sidebar-item.active::before {
+        content: '';
+        position: absolute;
+        left: 0; top: 0; bottom: 0;
+        width: 3px;
+        background: #60A5FA;
+        border-radius: 0 2px 2px 0;
+      }
+
+      .dc-sidebar-num {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 600;
+        flex-shrink: 0;
+        background: rgba(255,255,255,0.08);
+        color: #94A3B8;
+      }
+
+      .dc-sidebar-item.active .dc-sidebar-num {
+        background: #1A6EBD;
+        color: white;
+      }
+
+      .dc-sidebar-item.done .dc-sidebar-num {
+        background: #166534;
+        color: white;
+      }
+
+      .dc-sidebar-text {
+        font-size: 13px;
+        color: #94A3B8;
+        line-height: 1.3;
+      }
+
+      .dc-sidebar-item.active .dc-sidebar-text { color: #E0EEFF; font-weight: 500; }
+      .dc-sidebar-item.done .dc-sidebar-text { color: #6EE7B7; }
+
+      .dc-sidebar-sub {
+        padding: 4px 20px 4px 52px;
+        font-size: 12px;
+        color: #64748B;
+        cursor: pointer;
+        transition: color 0.15s;
+      }
+      .dc-sidebar-sub:hover { color: #94A3B8; }
+      .dc-sidebar-sub.active-sub { color: #93C5FD; font-weight: 500; }
+
+      .dc-main {
+        padding: 32px 40px;
+        max-width: 760px;
+        overflow-y: auto;
+        height: calc(100vh - 56px);
+      }
+
+      .dc-screen {
+        animation: slideUp 0.22s cubic-bezier(0.16,1,0.3,1);
+      }
+
+      @keyframes slideUp {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      .dc-screen-header { margin-bottom: 24px; }
+
+      .dc-step-label {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #1A6EBD;
+        margin-bottom: 6px;
+      }
+
+      .dc-screen-title {
+        font-family: 'DM Serif Display', serif;
+        font-size: 26px;
+        color: #0B1F3A;
+        line-height: 1.2;
+      }
+
+      .dc-section-label {
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #9CA3AF;
+        margin: 20px 0 8px;
+      }
+
+      .dc-say {
+        background: white;
+        border: 1px solid #C8E0F9;
+        border-left: 4px solid #1A6EBD;
+        border-radius: 0 10px 10px 0;
+        padding: 13px 16px;
+        margin: 8px 0;
+        font-size: 15px;
+        line-height: 1.65;
+        color: #0B1F3A;
+      }
+
+      .dc-say b { color: #1A6EBD; font-weight: 600; }
+
+      .dc-note {
+        background: #F3F4F6;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        padding: 10px 14px;
+        margin: 8px 0;
+        font-size: 13px;
+        color: #64748B;
+        line-height: 1.55;
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+      }
+
+      .dc-note-icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+
+      .dc-tip {
+        background: #FEF3C7;
+        border: 1px solid #FCD34D;
+        border-radius: 8px;
+        padding: 10px 14px;
+        margin: 8px 0;
+        font-size: 13px;
+        color: #92400E;
+        line-height: 1.55;
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+      }
+
+      .dc-win {
+        background: #DCFCE7;
+        border: 1px solid #86EFAC;
+        border-left: 4px solid #16A34A;
+        border-radius: 0 10px 10px 0;
+        padding: 13px 16px;
+        margin: 8px 0;
+        font-size: 15px;
+        line-height: 1.65;
+        color: #14532D;
+      }
+
+      .dc-win b { color: #166534; font-weight: 600; }
+
+      .dc-danger {
+        background: #FEE2E2;
+        border: 1px solid #FCA5A5;
+        border-left: 4px solid #DC2626;
+        border-radius: 0 10px 10px 0;
+        padding: 13px 16px;
+        margin: 8px 0;
+        font-size: 15px;
+        line-height: 1.65;
+        color: #7F1D1D;
+      }
+
+      .dc-danger b { color: #991B1B; font-weight: 600; }
+
+      .dc-btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 20px 0 4px;
+      }
+
+      .dc-btn {
+        padding: 11px 20px;
+        border-radius: 9px;
+        font-family: 'DM Sans', sans-serif;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.15s;
+        border: 1.5px solid;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        line-height: 1;
+      }
+
+      .dc-btn:active { transform: scale(0.97); }
+
+      .dc-btn-primary { background: #1A6EBD; border-color: #1A6EBD; color: white; }
+      .dc-btn-primary:hover { background: #2287E8; border-color: #2287E8; }
+
+      .dc-btn-oui { background: #DCFCE7; border-color: #86EFAC; color: #166534; }
+      .dc-btn-oui:hover { background: #BBF7D0; }
+
+      .dc-btn-non { background: #FEF3C7; border-color: #FCD34D; color: #92400E; }
+      .dc-btn-non:hover { background: #FDE68A; }
+
+      .dc-btn-danger { background: #FEE2E2; border-color: #FCA5A5; color: #991B1B; }
+      .dc-btn-danger:hover { background: #FECACA; }
+
+      .dc-btn-ghost { background: white; border-color: #E2E8F0; color: #4B5563; }
+      .dc-btn-ghost:hover { background: #F3F4F6; }
+
+      .dc-btn-navy { background: #0B1F3A; border-color: #0B1F3A; color: white; }
+      .dc-btn-navy:hover { background: #152E52; }
+
+      .dc-grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin: 10px 0;
+      }
+
+      .dc-card {
+        background: white;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 14px 16px;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      .dc-card-title {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #9CA3AF;
+        margin-bottom: 6px;
+      }
+
+      .dc-fn-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin: 12px 0;
+      }
+
+      .dc-fn-card {
+        background: white;
+        border: 1px solid #C8E0F9;
+        border-top: 3px solid #1A6EBD;
+        border-radius: 10px;
+        padding: 14px;
+      }
+
+      .dc-fn-title { font-weight: 600; font-size: 14px; color: #0B1F3A; margin-bottom: 5px; }
+      .dc-fn-desc { font-size: 13px; color: #64748B; line-height: 1.45; }
+
+      .dc-divider { border: none; border-top: 1px solid #E2E8F0; margin: 20px 0; }
+
+      .dc-back-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 28px;
+        padding-top: 20px;
+        border-top: 1px solid #E2E8F0;
+      }
+
+      .dc-back-btn {
+        background: none;
+        border: none;
+        font-family: 'DM Sans', sans-serif;
+        font-size: 13px;
+        color: #64748B;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 0;
+        transition: color 0.15s;
+      }
+      .dc-back-btn:hover { color: #0B1F3A; }
+
+      .dc-badge {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 9px;
+        border-radius: 20px;
+        margin-bottom: 4px;
+      }
+
+      .dc-badge-oui { background: #DCFCE7; color: #166534; }
+      .dc-badge-non { background: #FEF3C7; color: #92400E; }
+      .dc-badge-neutral { background: #F3F4F6; color: #4B5563; }
+      .dc-badge-red { background: #FEE2E2; color: #991B1B; }
+
+      .dc-branch {
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        overflow: hidden;
+        margin: 10px 0;
+      }
+
+      .dc-branch-header {
+        background: #F3F4F6;
+        border-bottom: 1px solid #E2E8F0;
+        padding: 8px 14px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #9CA3AF;
+      }
+
+      .dc-branch-row {
+        padding: 12px 14px;
+        border-bottom: 1px solid #E2E8F0;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      .dc-branch-row:last-child { border-bottom: none; }
+
+      .dc-highlight-box {
+        background: #E8F4FF;
+        border: 1px solid #C8E0F9;
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin: 10px 0;
+        font-size: 14px;
+        line-height: 1.6;
+        color: #0B1F3A;
+      }
+
+      .dc-stat-row {
+        display: flex;
+        gap: 10px;
+        margin: 10px 0;
+        flex-wrap: wrap;
+      }
+
+      .dc-stat {
+        background: white;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        padding: 10px 16px;
+        text-align: center;
+        flex: 1;
+        min-width: 90px;
+      }
+
+      .dc-stat-num {
+        font-family: 'DM Serif Display', serif;
+        font-size: 22px;
+        color: #0B1F3A;
+      }
+
+      .dc-stat-label { font-size: 11px; color: #64748B; margin-top: 2px; }
+
+      .dc-vouvoiement-toggle {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: white;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        padding: 10px 14px;
+        margin-bottom: 16px;
+        font-size: 13px;
+        color: #4B5563;
+      }
+
+      .dc-toggle {
+        position: relative;
+        width: 36px;
+        height: 20px;
+        flex-shrink: 0;
+      }
+
+      .dc-toggle input { opacity: 0; width: 0; height: 0; }
+
+      .dc-toggle-slider {
+        position: absolute;
+        cursor: pointer;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: #CBD5E1;
+        border-radius: 20px;
+        transition: 0.2s;
+      }
+
+      .dc-toggle-slider:before {
+        content: '';
+        position: absolute;
+        width: 14px; height: 14px;
+        left: 3px; bottom: 3px;
+        background: white;
+        border-radius: 50%;
+        transition: 0.2s;
+      }
+
+      .dc-toggle input:checked + .dc-toggle-slider { background: #1A6EBD; }
+      .dc-toggle input:checked + .dc-toggle-slider:before { transform: translateX(16px); }
+
+      .dc-progress-bar {
+        height: 3px;
+        background: #E2E8F0;
+        border-radius: 2px;
+        margin-top: 8px;
+        overflow: hidden;
+      }
+
+      .dc-progress-fill {
+        height: 100%;
+        background: #1A6EBD;
+        border-radius: 2px;
+        transition: width 0.4s cubic-bezier(0.4,0,0.2,1);
+      }
+
+      .dc-success-banner {
+        background: linear-gradient(135deg, #14532D, #166534);
+        border-radius: 12px;
+        padding: 24px;
+        color: white;
+        margin: 8px 0 16px;
+        text-align: center;
+      }
+
+      .dc-success-banner .title {
+        font-family: 'DM Serif Display', serif;
+        font-size: 22px;
+        margin-bottom: 6px;
+      }
+
+      .dc-success-banner .sub { font-size: 14px; opacity: 0.8; }
+
+      .dc-lastpush {
+        background: #0B1F3A;
+        border-radius: 10px;
+        padding: 16px 18px;
+        color: white;
+        font-size: 15px;
+        line-height: 1.65;
+        margin: 8px 0;
+      }
+
+      .dc-lastpush b { color: #60A5FA; }
+
+      .dc-obj-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin: 12px 0;
+      }
+
+      .dc-obj-card {
+        border: 1.5px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 13px;
+        line-height: 1.5;
+        cursor: pointer;
+        transition: all 0.15s;
+        background: white;
+      }
+
+      .dc-obj-card:hover {
+        border-color: #1A6EBD;
+        background: #E8F4FF;
+      }
+
+      .dc-obj-card .ot {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #9CA3AF;
+        margin-bottom: 5px;
+      }
+
+      @media (max-width: 640px) {
+        .dc-layout { grid-template-columns: 1fr; }
+        .dc-sidebar { display: none; }
+        .dc-main { padding: 20px; height: auto; overflow-y: visible; }
+        .dc-grid-2, .dc-fn-grid, .dc-obj-grid { grid-template-columns: 1fr; }
+      }
+    `;
+
+    const SCREENS = {
+      intro: {
+        step: 1,
+        title: "Introduction — Créer le lien",
+        render: (go, _, tutoie) => (
+          <>
+            <p className="dc-section-label">Salutation d'ouverture</p>
+            <div className="dc-say">
+              Oui, bonjour <b>[Nom du client]</b>? C'est <b>[Ton prénom]</b> de chez Duraclim, ça va bien?
+            </div>
+            <div className="dc-say">
+              Oui merci! Je {tutoie ? "t'" : "vous "}appelle par rapport à la demande que {tutoie ? "tu as" : "vous avez"} soumise en ligne pour des projets de <b>[Chauffage / Climatisation / Isolation]</b>?
+            </div>
+            <div className="dc-note"><span className="dc-note-icon">ℹ</span> Utiliser le tutoiement ou le vouvoiement selon le ton du client.</div>
+            <p className="dc-section-label">Prochain geste</p>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-primary" onClick={() => go("besoins")}>Le client répond → Continuer →</button>
+            </div>
+          </>
+        ),
+      },
+
+      besoins: {
+        step: 2,
+        title: "Besoins — Panneau électrique",
+        render: (go, _, tutoie) => (
+          <>
+            <p className="dc-section-label">Ouvrir la conversation</p>
+            <div className="dc-say">
+              Parfait! Parle{tutoie ? "" : "z"}-moi de {tutoie ? "tes" : "vos"} besoins — qu'est-ce que {tutoie ? "tu cherches" : "vous cherchez"} à faire exactement à la maison?
+            </div>
+            <p className="dc-section-label">Question clé — Panneau électrique</p>
+            <div className="dc-say">
+              Pas de problème! Mais dis{tutoie ? "" : "ez"}-moi — est-ce que {tutoie ? "ton" : "votre"} panneau électrique est posé sur un <b>mur qui donne sur l'extérieur</b> chez {tutoie ? "toi" : "vous"}?
+            </div>
+            <p className="dc-section-label">Réponse du client</p>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-oui" onClick={() => go("budget")}>✓ Oui — mur extérieur</button>
+              <button className="dc-btn dc-btn-non" onClick={() => go("mur_int")}>✗ Non — mur intérieur</button>
+            </div>
+          </>
+        ),
+      },
+
+      mur_int: {
+        step: 2,
+        title: "Panneau sur mur intérieur",
+        render: (go) => (
+          <>
+            <div className="dc-tip"><span>⚠</span> Informer le client des options disponibles avant de continuer.</div>
+            <p className="dc-section-label">Options à présenter</p>
+            <div className="dc-grid-2">
+              <div className="dc-card">
+                <div className="dc-card-title">Option 1</div>
+                Proposer une unité <b>115V</b> compatible avec mur intérieur
+              </div>
+              <div className="dc-card">
+                <div className="dc-card-title">Option 2</div>
+                Ouverture de murs : <b>300 $ à 500 $</b> supplémentaires
+              </div>
+            </div>
+            <div className="dc-note"><span className="dc-note-icon">📄</span> Consulter le script complet : <em>Formation-HVAC-Script-Panneau sur mur intérieur</em></div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-primary" onClick={() => go("budget")}>Client accepte une option → Continuer →</button>
+            </div>
+          </>
+        ),
+      },
+
+      budget: {
+        step: 3,
+        title: "Crédibilité — Budget",
+        render: (go, _, tutoie) => (
+          <>
+            <p className="dc-section-label">Rassurer le client</p>
+            <div className="dc-say">
+              Super! Parfait, on va pouvoir regarder ça ensemble! Juste pour que {tutoie ? "tu saches" : "vous le sachiez"} <b>[Nom]</b> — on n'est pas à commissions, donc n'hésit{tutoie ? "e" : "ez"} pas à me poser toutes {tutoie ? "tes" : "vos"} questions, j'ai le temps, je suis là pour ça!
+            </div>
+            <p className="dc-section-label">Qualifier le budget</p>
+            <div className="dc-say">
+              Parfait! Donc, j'imagine que {tutoie ? "tu es un(e)" : "vous êtes un(e)"} acheteur(se) averti(e), que {tutoie ? "tu as" : "vous avez"} déjà commencé {tutoie ? "tes" : "vos"} recherches. {tutoie ? "Tu dois connaître ton" : "Vous devez connaître votre"} budget?!
+            </div>
+            <p className="dc-section-label">Réponse du client</p>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-oui" onClick={() => go("budget_oui")}>✓ Oui — il/elle connaît son budget</button>
+              <button className="dc-btn dc-btn-non" onClick={() => go("budget_non")}>✗ Non — pas de budget précis</button>
+            </div>
+          </>
+        ),
+      },
+
+      budget_oui: {
+        step: 3,
+        title: "Budget connu",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              Ok! J'imagine que je ne {tutoie ? "te surprends" : "vous surprends"} pas si je {tutoie ? "te dis" : "vous dis"} que les <b>machines valent entre 3 500 $ et 5 000 $</b>?
+            </div>
+            <p className="dc-section-label">Réaction du client</p>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-oui" onClick={() => go("adresse")}>✓ À l'aise avec le prix</button>
+              <button className="dc-btn dc-btn-non" onClick={() => go("prix_choc")}>! Surpris du prix</button>
+            </div>
+          </>
+        ),
+      },
+
+      budget_non: {
+        step: 3,
+        title: "Budget inconnu",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              Ok! Bon bien, dis{tutoie ? "-toi" : "ez-vous"} en partant que les <b>machines valent entre 3 500 $ et 5 000 $</b>.
+            </div>
+            <p className="dc-section-label">Réaction du client</p>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-oui" onClick={() => go("adresse")}>✓ À l'aise avec le prix</button>
+              <button className="dc-btn dc-btn-non" onClick={() => go("prix_choc")}>! Surpris du prix</button>
+            </div>
+          </>
+        ),
+      },
+
+      prix_choc: {
+        step: 3,
+        title: "Client surpris du prix",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              Il faut vraiment voir ça comme un <b>investissement plutôt qu'une dépense</b> avec les économies d'énergie que ça donne — {tutoie ? "tu vas sauver" : "vous allez sauver"} beaucoup d'argent {tutoie ? "tu sais" : "vous savez"}!
+            </div>
+            <p className="dc-section-label">Réaction du client</p>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-oui" onClick={() => go("adresse")}>✓ Client comprend → Continuer</button>
+              <button className="dc-btn dc-btn-danger" onClick={() => go("fin_negatif")}>✗ Pas convaincu → Fin d'appel</button>
+            </div>
+          </>
+        ),
+      },
+
+      adresse: {
+        step: 3,
+        title: "Adresse & superficie",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              Parfait <b>[Nom]</b>! Donc, pour commencer, je vais avoir besoin de l'adresse à la maison s'il {tutoie ? "te" : "vous"} plaît.
+            </div>
+            <div className="dc-note"><span className="dc-note-icon">🔍</span> Chercher la maison sur Google Maps maintenant.</div>
+            <div className="dc-say">
+              Merci! {tutoie ? "Tu vas voir" : "Vous allez voir"} — ça fait assez longtemps que je suis dans le domaine, je vais même pouvoir {tutoie ? "te" : "vous"} donner un prix exact aujourd'hui, je vais m'assurer que {tutoie ? "tu en aies" : "vous en ayez"} le plus possible pour {tutoie ? "ton" : "votre"} argent.
+            </div>
+            <div className="dc-say">
+              Ok super! Mon but c'est de faire en sorte que {tutoie ? "tu réalises ton" : "vous réalisiez votre"} projet et que ce soit le plus simple possible.
+            </div>
+            <div className="dc-say">
+              Écoute{tutoie ? "" : "z"} — je vois la maison et des maisons comme la {tutoie ? "tienne" : "vôtre"}, je suis habitué, on en fait <b>+ de 35 par semaine</b>!
+            </div>
+            <p className="dc-section-label">Superficie de la maison</p>
+            <div className="dc-say">
+              Connai{tutoie ? "s-tu" : "ssez-vous"} la superficie de la maison par cœur?
+            </div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-oui" onClick={() => go("superficie_oui")}>✓ Oui — il/elle connaît les pi²</button>
+              <button className="dc-btn dc-btn-non" onClick={() => go("superficie_non")}>✗ Non — calculer par satellite</button>
+            </div>
+          </>
+        ),
+      },
+
+      superficie_oui: {
+        step: 3,
+        title: "Superficie connue",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              Parfait! Merci! <b>[XXX] pi²</b> — donc ça {tutoie ? "te" : "vous"} prendrait du <b>[XXX] BTU</b>. Ça couvre jusqu'à <b>[XXX] pi²</b>.
+            </div>
+            <div className="dc-note"><span className="dc-note-icon">📐</span> Exemple de référence : 18 000 BTU pour 1 600 pi²</div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-primary" onClick={() => go("emplacement")}>Continuer →</button>
+            </div>
+          </>
+        ),
+      },
+
+      superficie_non: {
+        step: 3,
+        title: "Calculer par satellite",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              D'accord pas de problème, je vais pouvoir {tutoie ? "te" : "vous"} dire ça — il y a moyen de mesurer la maison par satellite. {tutoie ? "Tu vas voir, tu es" : "Vous allez voir, vous êtes"} entre bonnes mains!
+            </div>
+            <div className="dc-note"><span className="dc-note-icon">🛰</span> Calculer maintenant via Google Maps ou outil de mesure satellite.</div>
+            <div className="dc-say">
+              Et voilà! Selon mes calculs, il y a <b>[XXX] pi²</b> chez {tutoie ? "toi" : "vous"}! — donc ça {tutoie ? "te" : "vous"} prendrait du <b>[XXX] BTU</b>. Ça couvre jusqu'à <b>[XXX] pi²</b>.
+            </div>
+            <div className="dc-note"><span className="dc-note-icon">📐</span> Exemple de référence : 18 000 BTU pour 1 600 pi²</div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-primary" onClick={() => go("emplacement")}>Continuer →</button>
+            </div>
+          </>
+        ),
+      },
+
+      emplacement: {
+        step: 3,
+        title: "Emplacement de l'unité",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              Je regarde ça là et je peux {tutoie ? "te" : "vous"} rassurer tout de suite — c'est assez simple à réaliser.
+            </div>
+            <div className="dc-say">
+              Écoute{tutoie ? "" : "z"} — je vais {tutoie ? "te" : "vous"} conseiller comme si c'était pour chez moi. Mon but c'est juste que {tutoie ? "tu sois content(e)" : "vous soyez content(e)"} au final!
+            </div>
+            <div className="dc-say">
+              Dis{tutoie ? "" : "ez"}-moi — on essaie toujours d'installer les murales sur des murs qui donnent sur l'extérieur. {tutoie ? "Toi" : "Vous"}, où est-ce que {tutoie ? "tu voudrais" : "vous voudriez"} l'installer?
+            </div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-oui" onClick={() => go("painpoints")}>✓ Mur extérieur → Parfait!</button>
+              <button className="dc-btn dc-btn-non" onClick={() => go("unite_int")}>✗ Mur intérieur → Valider les options</button>
+            </div>
+          </>
+        ),
+      },
+
+      unite_int: {
+        step: 3,
+        title: "Unité sur mur intérieur",
+        render: (go) => (
+          <>
+            <div className="dc-tip"><span>⚠</span> Valider les options avant de continuer.</div>
+            <div className="dc-note"><span className="dc-note-icon">📄</span> Consulter : <em>Formation-HVAC-Script-Unité sur mur intérieur</em></div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-primary" onClick={() => go("painpoints")}>Options validées → Continuer →</button>
+            </div>
+          </>
+        ),
+      },
+
+      painpoints: {
+        step: 4,
+        title: "Pain points — Problèmes du client",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              Avec le temps, j'ai remarqué que les gens ont souvent les mêmes problèmes à la maison. Au moins on arrive à les aider!
+            </div>
+            <p className="dc-section-label">Aborder chaque point de douleur</p>
+            <div className="dc-obj-grid">
+              <div className="dc-obj-card" onClick={() => go("pp_poussiere")}>
+                <div className="ot">Poussière & Allergies</div>
+                Filtration d'air — allergies, asthme
+              </div>
+              <div className="dc-obj-card" onClick={() => go("pp_humidite")}>
+                <div className="ot">Humidité au sous-sol</div>
+                Contrôle d'humidité — risques de moisissures
+              </div>
+              <div className="dc-obj-card" onClick={() => go("pp_sec")}>
+                <div className="ot">Air sec — Plinthes</div>
+                Chauffage confortable sans air trop sec
+              </div>
+              <div className="dc-obj-card" onClick={() => go("pp_facture")}>
+                <div className="ot">Facture d'électricité</div>
+                3,3 kWh vs + de 20 kWh pour les plinthes
+              </div>
+            </div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-navy" onClick={() => go("fonctions")}>Tous les points couverts → Résumé des 4 fonctions →</button>
+            </div>
+          </>
+        ),
+      },
+
+      pp_poussiere: {
+        step: 4,
+        title: "Poussière & filtration d'air",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              {tutoie ? "Toi" : "Vous"}, au niveau de la poussière? As{tutoie ? "-tu" : "ez-vous"} quelque chose pour filtrer l'air chez {tutoie ? "toi" : "vous"}?
+            </div>
+            <div className="dc-note"><span className="dc-note-icon">👂</span> Écouter la réponse du client.</div>
+            <div className="dc-say">
+              Ok! Mais {tutoie ? "tu sais" : "vous savez"} que {tutoie ? "ta" : "votre"} thermopompe fait aussi la <b>filtration d'air</b>? Il y a pas mal moins de poussière en suspension dans l'air, ça fait une grosse différence! Mes clients qui ont des allergies ou qui font de l'asthme me disent que ça les aide vraiment beaucoup!
+            </div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-ghost" onClick={() => go("painpoints")}>← Retour aux pain points</button>
+              <button className="dc-btn dc-btn-primary" onClick={() => go("fonctions")}>Tous les points couverts →</button>
+            </div>
+          </>
+        ),
+      },
+
+      pp_humidite: {
+        step: 4,
+        title: "Humidité au sous-sol",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              Puis, au niveau du sous-sol — as{tutoie ? "-tu" : "ez-vous"} remarqué que c'est vraiment humide?
+            </div>
+            <div className="dc-note"><span className="dc-note-icon">👂</span> Écouter la réponse du client.</div>
+            <div className="dc-say">
+              Oui! C'est un problème assez fréquent. Mais {tutoie ? "tu sais" : "vous savez"} — le <b>contrôle de l'humidité</b>, ça fait partie de {tutoie ? "ta" : "votre"} machine, donc c'est sûr que ça va {tutoie ? "t'" : "vous "}aider!
+            </div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-ghost" onClick={() => go("painpoints")}>← Retour aux pain points</button>
+              <button className="dc-btn dc-btn-primary" onClick={() => go("fonctions")}>Tous les points couverts →</button>
+            </div>
+          </>
+        ),
+      },
+
+      pp_sec: {
+        step: 4,
+        title: "Air sec — Plinthes électriques",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              L'autre point que les clients me mentionnent souvent c'est qu'à cause des plinthes électriques, l'air devient trop sec chez eux — j'imagine que ça fait la même chose chez {tutoie ? "toi" : "vous"}?
+            </div>
+            <div className="dc-note"><span className="dc-note-icon">👂</span> Écouter la réponse du client.</div>
+            <div className="dc-say">
+              Je sais que généralement les gens veulent une thermopompe principalement pour avoir l'air climatisé — mais je {tutoie ? "te le dis" : "vous le dis"} : En hiver, la maison va tellement être confortable qu'il va pratiquement falloir {tutoie ? "te" : "vous"} payer pour {tutoie ? "retourner" : "retourner"} aux plinthes électriques — haha!
+            </div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-ghost" onClick={() => go("painpoints")}>← Retour aux pain points</button>
+              <button className="dc-btn dc-btn-primary" onClick={() => go("fonctions")}>Tous les points couverts →</button>
+            </div>
+          </>
+        ),
+      },
+
+      pp_facture: {
+        step: 4,
+        title: "Facture d'électricité",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              {tutoie ? "Tu as" : "Vous avez"} clairement remarqué l'augmentation de {tutoie ? "ta" : "votre"} facture d'électricité en hiver!
+            </div>
+            <div className="dc-note"><span className="dc-note-icon">👂</span> Écouter la réponse du client.</div>
+            <div className="dc-say">
+              Regarde{tutoie ? "" : "z"}! {tutoie ? "Ta" : "Votre"} thermopompe, c'est un peu comme si {tutoie ? "tu chauffais" : "vous chauffiez"} toute {tutoie ? "ta" : "votre"} maison avec <b>2 plinthes électriques</b>. Elle consomme seulement <b>3,3 kWh</b> versus le <b>2,5 kWh par plinthe</b> — au nombre de plinthes qu'on a dans une maison, ça joue vraiment beaucoup sur une facture!
+            </div>
+            <div className="dc-stat-row">
+              <div className="dc-stat">
+                <div className="dc-stat-num">3,3</div>
+                <div className="dc-stat-label">kWh — thermopompe</div>
+              </div>
+              <div className="dc-stat">
+                <div className="dc-stat-num">+20</div>
+                <div className="dc-stat-label">kWh — plinthes</div>
+              </div>
+            </div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-ghost" onClick={() => go("painpoints")}>← Retour aux pain points</button>
+              <button className="dc-btn dc-btn-primary" onClick={() => go("fonctions")}>Tous les points couverts →</button>
+            </div>
+          </>
+        ),
+      },
+
+      fonctions: {
+        step: 4,
+        title: "Les 4 fonctions — résumé",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              En gros, ce que j'essaie de {tutoie ? "te" : "vous"} dire, c'est qu'il y a <b>4 fonctions</b>!
+            </div>
+            <div className="dc-fn-grid">
+              <div className="dc-fn-card">
+                <div className="dc-fn-title">Chauffage</div>
+                <div className="dc-fn-desc">Pas d'élément chauffant dans {tutoie ? "ta" : "votre"} murale — pas de risque de feu, l'air ne devient pas trop sec, c'est vraiment + confortable!</div>
+              </div>
+              <div className="dc-fn-card">
+                <div className="dc-fn-title">Climatisation</div>
+                <div className="dc-fn-desc">"Je pense qu'on a même pas besoin d'en parler… haha!"</div>
+              </div>
+              <div className="dc-fn-card">
+                <div className="dc-fn-title">Filtration d'air</div>
+                <div className="dc-fn-desc">Moins de poussière en suspension — grosse différence pour les allergies et l'asthme.</div>
+              </div>
+              <div className="dc-fn-card">
+                <div className="dc-fn-title">Contrôle d'humidité</div>
+                <div className="dc-fn-desc">Une maison trop humide augmente les risques de moisissures — le contrôle se fait automatiquement.</div>
+              </div>
+            </div>
+            <div className="dc-say">
+              Puis en plus des 4 fonctions, {tutoie ? "tu vas" : "vous allez"} économiser. La thermopompe consomme juste <b>3,3 kWh</b> vs souvent + de <b>20 kWh</b> pour {tutoie ? "tes" : "vos"} plinthes.
+            </div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-navy" onClick={() => go("produit")}>Continuer — proposer le produit →</button>
+            </div>
+          </>
+        ),
+      },
+
+      produit: {
+        step: 5,
+        title: "Proposition — Présenter le produit",
+        render: (go, _, tutoie) => (
+          <>
+            <p className="dc-section-label">Qualifier la performance souhaitée</p>
+            <div className="dc-say">
+              D'ailleurs {tutoie ? "toi" : "vous"} — {tutoie ? "t'aimerais" : "vous aimeriez"} avoir une machine qui va jusqu'à <b>-20, -25 ou -30°C</b>?
+            </div>
+            <div className="dc-note"><span className="dc-note-icon">👂</span> Écouter et noter la réponse — important pour choisir le bon modèle.</div>
+            <div className="dc-note"><span className="dc-note-icon">ℹ</span> Air climatisé = même prix que thermopompe depuis 2023.</div>
+            <p className="dc-section-label">Présenter la machine</p>
+            <div className="dc-say">
+              Donc parfait <b>[Nom]</b>, selon ce que {tutoie ? "tu me dis" : "vous me dites"}, je {tutoie ? "te" : "vous"} proposerais : la <b>[Nom du produit]</b>, à <b>[XXX] SEER</b>, elle a <b>[XXX] BTU</b>, et elle va jusqu'à <b>-[XXX]°C</b>.
+            </div>
+            <div className="dc-tip"><span>⭐</span> Si subvention dans la liste de prix → ajouter : "En plus, la machine est éligible à une <b>subvention Hydro-Québec de [XXX $]</b>!"</div>
+            <div className="dc-say">
+              Ça va être parfait pour <b>[besoin / problème spécifique du client mentionné plus tôt]</b>.
+            </div>
+            <p className="dc-section-label">Garantie</p>
+            <div className="dc-branch">
+              <div className="dc-branch-header">Garantie incluse</div>
+              <div className="dc-branch-row"><span className="dc-badge dc-badge-oui">[XXX] ans</span> sur la machine</div>
+              <div className="dc-branch-row"><span className="dc-badge dc-badge-oui">[XXX] ans</span> sur les pièces</div>
+              <div className="dc-branch-row"><span className="dc-badge dc-badge-oui">[XXX] ans</span> sur la main d'oeuvre</div>
+            </div>
+            <p className="dc-section-label">Prix & Financement</p>
+            <div className="dc-say">
+              Au niveau du prix, on parle de <b>[XXX] $</b> — ça équivaut à <b>[XXX] $</b> aux 2 semaines si {tutoie ? "tu prends" : "vous prenez"} le financement.
+            </div>
+            <div className="dc-highlight-box">
+              Ce qui est bien avec notre financement : c'est un <b>financement ouvert</b> — {tutoie ? "tu n'as" : "vous n'avez"} pas de maximum à payer! {tutoie ? "Tu peux rembourser" : "Vous pouvez rembourser"} en tout temps sans pénalités, comme une carte de crédit.
+            </div>
+            <p className="dc-section-label">Crédibilité Duraclim</p>
+            <div className="dc-say">
+              {tutoie ? "Tu vas voir" : "Vous allez voir"} — nos équipes d'installation ont toutes <b>+ de 20 ans d'expérience</b>. Les gars sont professionnels et offrent un service vraiment efficace.
+            </div>
+            <div className="dc-stat-row">
+              <div className="dc-stat"><div className="dc-stat-num">370+</div><div className="dc-stat-label">avis Google</div></div>
+              <div className="dc-stat"><div className="dc-stat-num">4,9 ★</div><div className="dc-stat-label">étoiles</div></div>
+              <div className="dc-stat"><div className="dc-stat-num">35+</div><div className="dc-stat-label">installations / semaine</div></div>
+            </div>
+            <div className="dc-note"><span className="dc-note-icon">🏆</span> On a gagné le Choix du consommateur cette année!</div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-navy" onClick={() => go("question_balance")}>Continuer →</button>
+            </div>
+          </>
+        ),
+      },
+
+      question_balance: {
+        step: 5,
+        title: "Ce qui fait pencher la balance",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              Juste pour savoir <b>[Nom]</b> — quand {tutoie ? "tu achètes" : "vous achetez"} quelque part, qu'est-ce que {tutoie ? "tu regardes" : "vous regardez"} exactement? Qu'est-ce qui fait pencher la balance pour {tutoie ? "toi" : "vous"}, d'une compagnie à l'autre?
+            </div>
+            <div className="dc-note"><span className="dc-note-icon">👂</span> Écouter attentivement — noter la priorité du client pour le closing.</div>
+            <p className="dc-section-label">Réponse probable du client</p>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-ghost" onClick={() => go("close_delai")}>Délai</button>
+              <button className="dc-btn dc-btn-ghost" onClick={() => go("close_service")}>Service</button>
+              <button className="dc-btn dc-btn-ghost" onClick={() => go("close_prix")}>Prix</button>
+            </div>
+          </>
+        ),
+      },
+
+      close_delai: {
+        step: 6,
+        title: "Closing — Délai",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">D'ici <b>[XXX]</b> à <b>[XXX]</b> — c'est bon pour {tutoie ? "toi" : "vous"}?</div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-primary" onClick={() => go("close_final")}>Client satisfait → Demander la vente →</button>
+            </div>
+          </>
+        ),
+      },
+
+      close_service: {
+        step: 6,
+        title: "Closing — Service",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">Depuis le début de l'appel — est-ce que {tutoie ? "tu trouves" : "vous trouvez"} que je {tutoie ? "te donne" : "vous donne"} un bon service?</div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-primary" onClick={() => go("close_final")}>Client satisfait → Demander la vente →</button>
+            </div>
+          </>
+        ),
+      },
+
+      close_prix: {
+        step: 6,
+        title: "Closing — Prix",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">On reste dans le budget de <b>3 500 $ à 5 000 $</b> dont on a parlé au début de l'appel — c'est toujours bon?</div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-primary" onClick={() => go("close_final")}>Client satisfait → Demander la vente →</button>
+            </div>
+          </>
+        ),
+      },
+
+      close_final: {
+        step: 6,
+        title: "Demander la vente",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              Ok, parfait ça! Donc là, j'imagine qu'après tout ce qu'on s'est dit aujourd'hui — ça fait du sens pour {tutoie ? "toi" : "vous"} de passer à la prochaine étape?
+            </div>
+            <p className="dc-section-label">Réponse du client</p>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-oui" onClick={() => go("vente_conclue")}>✓ Oui!</button>
+              <button className="dc-btn dc-btn-danger" onClick={() => go("objection")}>✗ Non / Hésitation</button>
+            </div>
+          </>
+        ),
+      },
+
+      vente_conclue: {
+        step: 6,
+        title: "Vente conclue!",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-success-banner">
+              <div className="title">Vente conclue!</div>
+              <div className="sub">Félicitations — compléter la soumission</div>
+            </div>
+            <div className="dc-win">
+              Parfait! À quel nom je {tutoie ? "te" : "vous"} fais la soumission?<br /><br />
+              Et comment {tutoie ? "veux-tu" : "voulez-vous"} payer — <b>Carte, Chèque, Comptant</b> ou est-ce que {tutoie ? "tu veux" : "vous voulez"} le <b>financement</b> dont je {tutoie ? "t'" : "vous "}ai parlé tantôt?
+            </div>
+            <div className="dc-note"><span className="dc-note-icon">📋</span> Compléter la soumission et confirmer la date d'installation avec le client.</div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-ghost" onClick={() => go("intro")}>Recommencer un nouvel appel</button>
+            </div>
+          </>
+        ),
+      },
+
+      objection: {
+        step: 7,
+        title: "Objections — Identifier le frein",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">Ah non? Ok! Comment ça? Qu'est-ce qui {tutoie ? "te" : "vous"} retient?</div>
+            <div className="dc-say">Est-ce que c'est au niveau du délai ou, du service, de la machine ou — peut-être du prix?</div>
+            <div className="dc-tip"><span>⭐</span> 95% du temps → c'est le prix.</div>
+            <p className="dc-section-label">Où est le blocage?</p>
+            <div className="dc-obj-grid">
+              <div className="dc-obj-card" onClick={() => go("obj_prix")}>
+                <div className="ot">Prix — 95% du temps</div>
+                Budget, machine moins chère
+              </div>
+              <div className="dc-obj-card" onClick={() => go("obj_delai")}>
+                <div className="ot">Délai</div>
+                On peut toujours s'arranger
+              </div>
+              <div className="dc-obj-card" onClick={() => go("obj_machine")}>
+                <div className="ot">Machine</div>
+                Proposer 2 autres modèles
+              </div>
+              <div className="dc-obj-card" onClick={() => go("obj_service")}>
+                <div className="ot">Service</div>
+                Ne devrait jamais arriver!
+              </div>
+            </div>
+          </>
+        ),
+      },
+
+      obj_prix: {
+        step: 7,
+        title: "Objection — Prix",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              Ok! Parfait! Bien vu que {tutoie ? "tu regardes" : "vous regardez"} le prix — au début de l'appel {tutoie ? "tu m'as dit que tu savais" : "vous m'avez dit que vous saviez"} que ça valait entre <b>3 500 $ et 5 000 $</b> — on est encore dans ce budget.
+            </div>
+            <div className="dc-say">
+              Nous sommes dans {tutoie ? "ton" : "votre"} budget — {tutoie ? "tu m'as dit" : "vous m'avez dit"} à l'instant que {tutoie ? "tu aimais" : "vous aimiez"} le service + {tutoie ? "tu as" : "vous avez"} confiance en notre compagnie + pas de surprise avec le prix.
+            </div>
+            <div className="dc-say">
+              Si c'est seulement ça — on va regarder une machine moins chère qui entre dans {tutoie ? "ton" : "votre"} budget pour que {tutoie ? "tu puisses" : "vous puissiez"} aller de l'avant aujourd'hui.
+            </div>
+            <div className="dc-note"><span className="dc-note-icon">🔄</span> Proposer immédiatement un modèle à prix inférieur si disponible.</div>
+            <div className="dc-say">
+              Bon super! Là, j'imagine que ça a plus de sens pour {tutoie ? "toi" : "vous"}? À quel nom je {tutoie ? "te" : "vous"} fais la soumission?
+            </div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-oui" onClick={() => go("vente_conclue")}>✓ Client accepte → Conclure</button>
+              <button className="dc-btn dc-btn-danger" onClick={() => go("last_push")}>✗ Hésite encore → Last push</button>
+            </div>
+          </>
+        ),
+      },
+
+      obj_delai: {
+        step: 7,
+        title: "Objection — Délai",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              Ok! Parfait! Bien vu que {tutoie ? "tu regardes" : "vous regardez"} le délai — je vais voir ce qu'on peut faire! Si je comprends bien — si on est capable de {tutoie ? "t'" : "vous "}accommoder, on va de l'avant?
+            </div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-oui" onClick={() => go("vente_conclue")}>✓ Client accepte → Conclure</button>
+              <button className="dc-btn dc-btn-danger" onClick={() => go("last_push")}>✗ Hésite encore → Last push</button>
+            </div>
+          </>
+        ),
+      },
+
+      obj_machine: {
+        step: 7,
+        title: "Objection — Machine",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">
+              Ok! Parfait! Bien vu que {tutoie ? "tu regardes" : "vous regardez"} la machine — vérifier : performance à <b>-20, -25 ou -30°C</b>? Proposer 2 autres modèles qui correspondent mieux.
+            </div>
+            <div className="dc-note"><span className="dc-note-icon">🔧</span> Option : garantie additionnelle sur la main d'oeuvre disponible pour <b>+ 1 000 $</b>.</div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-oui" onClick={() => go("vente_conclue")}>✓ Client accepte → Conclure</button>
+              <button className="dc-btn dc-btn-danger" onClick={() => go("last_push")}>✗ Hésite encore → Last push</button>
+            </div>
+          </>
+        ),
+      },
+
+      obj_service: {
+        step: 7,
+        title: "Objection — Service",
+        render: (go) => (
+          <>
+            <div className="dc-danger">
+              Cela ne devrait jamais arriver — <b>vous êtes le service!</b> Si ça arrive, comprendre exactement ce qui a cloché depuis le début de l'appel.
+            </div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-danger" onClick={() => go("last_push")}>Tenter de rattraper → Last push</button>
+            </div>
+          </>
+        ),
+      },
+
+      last_push: {
+        step: 7,
+        title: "Suivi & Last push",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-say">Ah, je sais pas — laisse{tutoie ? "" : "z"}-moi voir…</div>
+            <div className="dc-say">Ok! Je vais faire un suivi dans <b>2-3 ou 4 jours</b>.</div>
+            <p className="dc-section-label">Last push</p>
+            <div className="dc-lastpush">
+              Regarde{tutoie ? "" : "z"} ça de {tutoie ? "ton" : "votre"} côté <b>[Nom]</b> — mais si {tutoie ? "t'es capable" : "vous êtes capable"} de me revenir <b>d'ici la fin de la journée</b>, je vais faire un petit deal avec {tutoie ? "toi" : "vous"} : je vais {tutoie ? "t'" : "vous "}inclure un <b>nettoyage gratuit d'une valeur de 300 $</b> — ça va me faire plaisir!
+            </div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-oui" onClick={() => go("vente_conclue")}>✓ Client topé! → Conclure</button>
+              <button className="dc-btn dc-btn-danger" onClick={() => go("fin_negatif")}>✗ Refuse → Fin d'appel</button>
+            </div>
+          </>
+        ),
+      },
+
+      fin_negatif: {
+        step: 7,
+        title: "Fin d'appel",
+        render: (go, _, tutoie) => (
+          <>
+            <div className="dc-note"><span className="dc-note-icon">💼</span> Rester professionnel et chaleureux — toujours laisser la porte ouverte.</div>
+            <div className="dc-say">
+              Pas de problème <b>[Nom]</b>! Si jamais {tutoie ? "tu as" : "vous avez"} des questions ou {tutoie ? "tu changes" : "vous changez"} d'idée, n'hésit{tutoie ? "e" : "ez"} pas à me rappeler. Bonne journée!
+            </div>
+            <div className="dc-tip"><span>📝</span> Planifier un suivi dans le CRM si approprié.</div>
+            <div className="dc-btn-row">
+              <button className="dc-btn dc-btn-primary" onClick={() => go("intro")}>Recommencer un nouvel appel</button>
+            </div>
+          </>
+        ),
+      },
+    };
+
+    const SIDEBAR_ITEMS = [
+      { step: 1, label: "Introduction", screen: "intro" },
+      { step: 2, label: "Panneau électrique", screen: "besoins", subs: [{ label: "Mur intérieur", screen: "mur_int" }] },
+      { step: 3, label: "Budget & adresse", screen: "budget", subs: [
+        { label: "Budget connu", screen: "budget_oui" },
+        { label: "Budget inconnu", screen: "budget_non" },
+        { label: "Surprise du prix", screen: "prix_choc" },
+        { label: "Adresse & superficie", screen: "adresse" },
+        { label: "Emplacement unité", screen: "emplacement" },
+      ]},
+      { step: 4, label: "Pain points", screen: "painpoints", subs: [
+        { label: "Poussière & allergies", screen: "pp_poussiere" },
+        { label: "Humidité sous-sol", screen: "pp_humidite" },
+        { label: "Air sec — plinthes", screen: "pp_sec" },
+        { label: "Facture électricité", screen: "pp_facture" },
+        { label: "Les 4 fonctions", screen: "fonctions" },
+      ]},
+      { step: 5, label: "Produit", screen: "produit", subs: [{ label: "Ce qui fait pencher", screen: "question_balance" }] },
+      { step: 6, label: "Closing", screen: "close_final", subs: [
+        { label: "Délai", screen: "close_delai" },
+        { label: "Service", screen: "close_service" },
+        { label: "Prix", screen: "close_prix" },
+        { label: "Vente conclue!", screen: "vente_conclue" },
+      ]},
+      { step: 7, label: "Objections", screen: "objection", subs: [
+        { label: "Objection — prix", screen: "obj_prix" },
+        { label: "Objection — délai", screen: "obj_delai" },
+        { label: "Objection — machine", screen: "obj_machine" },
+        { label: "Objection — service", screen: "obj_service" },
+        { label: "Last push", screen: "last_push" },
+        { label: "Fin d'appel", screen: "fin_negatif" },
+      ]},
+    ];
+
+    function DuraclimScript() {
+      const [current, setCurrent] = useState("intro");
+      const [history, setHistory] = useState([]);
+      const [tutoie, setTutoie] = useState(false);
+      const [expandedSteps, setExpandedSteps] = useState({});
+      const mainRef = useRef(null);
+
+      const screen = SCREENS[current];
+      const currentStep = screen?.step || 1;
+      const progress = ((currentStep - 1) / 6) * 100;
+
+      const go = (id) => {
+        setHistory((h) => [...h, current]);
+        setCurrent(id);
+        if (mainRef.current) mainRef.current.scrollTop = 0;
+      };
+
+      const back = () => {
+        if (history.length === 0) return;
+        const prev = history[history.length - 1];
+        setHistory((h) => h.slice(0, -1));
+        setCurrent(prev);
+        if (mainRef.current) mainRef.current.scrollTop = 0;
+      };
+
+      const toggleStep = (step) => {
+        setExpandedSteps((e) => ({ ...e, [step]: !e[step] }));
+      };
+
+      const visitedScreens = new Set([...history, current]);
+      const doneSteps = new Set(
+        [...visitedScreens].map((s) => SCREENS[s]?.step).filter(Boolean)
+      );
+
+      return (
+        <>
+          <style>{css}</style>
+          <div className="dc-app">
+            <div className="dc-header">
+              <div className="dc-logo">Dura<span>clim</span></div>
+              <div className="dc-header-meta">
+                <div className="dc-step-pill">Étape {currentStep} / 7</div>
+              </div>
+            </div>
+            <div className="dc-layout">
+              <div className="dc-sidebar">
+                <div className="dc-sidebar-label">Script de vente</div>
+                {SIDEBAR_ITEMS.map((item) => {
+                  const isActive = currentStep === item.step;
+                  const isDone = doneSteps.has(item.step) && !isActive;
+                  const isExpanded = expandedSteps[item.step] ?? isActive;
+                  return (
+                    <div key={item.step}>
+                      <div
+                        className={`dc-sidebar-item${isActive ? " active" : ""}${isDone ? " done" : ""}`}
+                        onClick={() => { go(item.screen); toggleStep(item.step); }}
+                      >
+                        <div className="dc-sidebar-num">{isDone ? "✓" : item.step}</div>
+                        <div className="dc-sidebar-text">{item.label}</div>
+                      </div>
+                      {isExpanded && item.subs && item.subs.map((sub) => (
+                        <div
+                          key={sub.screen}
+                          className={`dc-sidebar-sub${current === sub.screen ? " active-sub" : ""}`}
+                          onClick={() => go(sub.screen)}
+                        >
+                          · {sub.label}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+                <div style={{ padding: "24px 20px 0" }}>
+                  <div className="dc-progress-bar">
+                    <div className="dc-progress-fill" style={{ width: progress + "%" }} />
+                  </div>
+                  <div style={{ fontSize: "11px", color: "#475569", marginTop: "6px" }}>
+                    {Math.round(progress)}% de l'appel complété
+                  </div>
+                </div>
+              </div>
+
+              <div className="dc-main" ref={mainRef}>
+                <div className="dc-vouvoiement-toggle">
+                  <label className="dc-toggle">
+                    <input type="checkbox" checked={tutoie} onChange={(e) => setTutoie(e.target.checked)} />
+                    <span className="dc-toggle-slider" />
+                  </label>
+                  <span>Mode : <b>{tutoie ? "Tutoiement (tu)" : "Vouvoiement (vous)"}</b></span>
+                </div>
+
+                {screen && (
+                  <div className="dc-screen" key={current}>
+                    <div className="dc-screen-header">
+                      <div className="dc-step-label">Étape {screen.step} / 7</div>
+                      <div className="dc-screen-title">{screen.title}</div>
+                    </div>
+                    {screen.render(go, back, tutoie)}
+                    <div className="dc-back-row">
+                      {history.length > 0 && (
+                        <button className="dc-back-btn" onClick={back}>← Retour</button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(React.createElement(DuraclimScript));
+  </script>
+</body>
+</html>
